@@ -1,0 +1,89 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: opsflow-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: opsflow
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD before running Docker Compose}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U postgres"
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      opsflow:
+        ipv4_address: 172.30.240.2
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/api/Dockerfile.dev
+    container_name: opsflow-api
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: development
+      PORT: 8080
+      SEED_DEVELOPMENT_DATA: "true"
+      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@postgres:5432/opsflow
+      JWT_SIGNING_KEY: ${JWT_SIGNING_KEY:?Set JWT_SIGNING_KEY before running Docker Compose}
+      CORS_ALLOWED_ORIGINS: http://localhost:5173
+      TRUSTED_PROXIES: 172.30.240.4
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./backend:/app
+      - /app/node_modules
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "wget",
+          "--spider",
+          "-q",
+          "http://127.0.0.1:8080/health/ready"
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      opsflow:
+        ipv4_address: 172.30.240.3
+
+  frontend:
+    build:
+      context: .
+      dockerfile: docker/frontend/Dockerfile.dev
+    container_name: opsflow-frontend
+    depends_on:
+      - api
+    environment:
+      VITE_API_URL: http://localhost:8080/api
+    ports:
+      - "127.0.0.1:5173:5173"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    networks:
+      opsflow:
+        ipv4_address: 172.30.240.4
+
+volumes:
+  postgres-data:
+
+networks:
+  opsflow:
+    ipam:
+      config:
+        - subnet: 172.30.240.0/24
