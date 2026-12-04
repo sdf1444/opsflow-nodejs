@@ -1,19 +1,10 @@
 import { Paper, Stack, Typography } from "@mui/material";
 import type { RequestAuditEntry } from "../requestTypes";
+import { formatRequestDate } from "../requestPresentation";
 
 type AuditTimelineProps = {
   entries: RequestAuditEntry[];
 };
-
-function formatDate(value: string): string {
-  return new Intl.DateTimeFormat("en-GB", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(new Date(value));
-}
 
 function toLabel(action: string): string {
   if (!action) {
@@ -46,7 +37,7 @@ export function AuditTimeline({ entries }: AuditTimelineProps) {
                   {toLabel(entry.action)}
                 </Typography>
                 <Typography variant="body2" color="text.secondary">
-                  By {entry.performedBy.name} at {formatDate(entry.createdAt)}
+                  By {entry.performedBy.name} at {formatRequestDate(entry.createdAt)}
                 </Typography>
                 {entry.description && <Typography variant="body2">{entry.description}</Typography>}
               </Stack>

@@ -1,6 +1,7 @@
 import { Alert, Chip, Divider, Paper, Stack, Typography } from "@mui/material";
 import { RequestStatusChip } from "./RequestStatusChip";
-import type { RequestDetail, RequestStatus } from "../requestTypes";
+import type { RequestDetail } from "../requestTypes";
+import { formatRequestDate, requestCategoryLabel, requestStatusLabel } from "../requestPresentation";
 
 type RequestDetailsCardProps = {
   request: RequestDetail;
@@ -11,31 +12,8 @@ function formatDate(value: string | null): string {
     return "-";
   }
 
-  return new Intl.DateTimeFormat("en-GB", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(new Date(value));
+  return formatRequestDate(value);
 }
-
-function categoryLabel(value: string): string {
-  if (value === "SoftwareAccess") {
-    return "Software access";
-  }
-
-  return value;
-}
-
-const statusLabelMap: Record<RequestStatus, string> = {
-  Draft: "Draft",
-  Submitted: "Submitted",
-  UnderReview: "Under review",
-  Approved: "Approved",
-  Rejected: "Rejected",
-  Cancelled: "Cancelled",
-};
 
 export function RequestDetailsCard({ request }: RequestDetailsCardProps) {
   return (
@@ -46,7 +24,7 @@ export function RequestDetailsCard({ request }: RequestDetailsCardProps) {
 
           <Stack direction="row" spacing={1} alignItems="center" useFlexGap flexWrap="wrap">
             <RequestStatusChip status={request.status} />
-            <Chip label={categoryLabel(request.category)} size="small" variant="outlined" />
+            <Chip label={requestCategoryLabel(request.category)} size="small" variant="outlined" />
             <Typography variant="body2" color="text.secondary">
               ID: {request.id}
             </Typography>
@@ -81,7 +59,7 @@ export function RequestDetailsCard({ request }: RequestDetailsCardProps) {
             Cancelled: {formatDate(request.cancelledAt)}
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            Status label: {statusLabelMap[request.status]}
+            Status label: {requestStatusLabel(request.status)}
           </Typography>
         </Stack>
       </Stack>

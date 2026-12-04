@@ -202,6 +202,7 @@ test('complete API workflow: auth, create, assignment, visibility, comments, aud
         .set('Authorization', `Bearer ${manager.token}`)
         .expect(200);
     assert.equal(approved.body.status, 'Approved');
+    assert.equal(approved.body.auditLogs.find((entry) => entry.action === 'RequestApproved').description, 'Approved by manager.');
     await request(app)
         .post(`/api/requests/${createdId}/approve`)
         .set('Authorization', `Bearer ${manager.token}`)
@@ -228,7 +229,10 @@ test('complete API workflow: auth, create, assignment, visibility, comments, aud
         .set('Authorization', `Bearer ${manager.token}`)
         .send({ reason: 'Insufficient detail' })
         .expect(200)
-        .expect(({ body }) => assert.equal(body.status, 'Rejected'));
+        .expect(({ body }) => {
+            assert.equal(body.status, 'Rejected');
+            assert.equal(body.auditLogs.find((entry) => entry.action === 'RequestRejected').description, 'Rejected by manager.');
+        });
     await request(app)
         .post(`/api/requests/${second.body.id}/reject`)
         .set('Authorization', `Bearer ${manager.token}`)
@@ -264,4 +268,68 @@ test('complete API workflow: auth, create, assignment, visibility, comments, aud
     assert.ok(adminDashboard.body.totalAuditEntries >= 8);
     await request(app).get('/api/requests?sortBy=unsafe').set('Authorization', `Bearer ${employee.token}`).expect(400);
     await request(app).get('/api/requests/not-a-guid').set('Authorization', `Bearer ${admin.token}`).expect(404);
+});
+
+test('admin approval and rejection identify the admin in the audit trail', async () => {
+    for (const [action, auditAction, description] of [
+        ['approve', 'RequestApproved', 'Approved by admin.'],
+        ['reject', 'RequestRejected', 'Rejected by admin.'],
+    ]) {
+        const created = await request(app)
+            .post('/api/requests')
+            .set('Authorization', `Bearer ${employee.token}`)
+            .send({
+                title: `Admin ${action} request`,
+                description: 'Request for testing the admin audit trail.',
+                category: 'Equipment',
+                submit: true,
+            })
+            .expect(201);
+        const decision = await request(app)
+            .post(`/api/requests/${created.body.id}/${action}`)
+            .set('Authorization', `Bearer ${admin.token}`)
+            .send(action === 'reject' ? { reason: 'Additional details required' } : {})
+            .expect(200);
+        const entry = decision.body.auditLogs.find((log) => log.action === auditAction);
+        assert.equal(entry.description, description);
+        assert.equal(entry.performedBy.email, 'admin@example.com');
+    }
+});
+
+test('pending endpoints show assigned requests to managers and all requests to admins', async () => {
+    await request(app)
+        .post('/api/auth/register')
+        .send({ name: 'Other Manager', email: 'other.manager@example.com', password: 'Password123!' })
+        .expect(201);
+    await database.query('UPDATE "Users" SET "Role"=2 WHERE "Email"=$1', ['other.manager@example.com']);
+    const otherManager = (
+        await request(app)
+            .post('/api/auth/login')
+            .send({ email: 'other.manager@example.com', password: 'Password123!' })
+            .expect(200)
+    ).body;
+    const created = await request(app)
+        .post('/api/requests')
+        .set('Authorization', `Bearer ${employee.token}`)
+        .send({
+            title: 'Reviewer scope request',
+            description: 'Test visibility of pending requests.',
+            category: 'Equipment',
+            submit: true,
+        })
+        .expect(201);
+    const detail = await request(app)
+        .get(`/api/requests/${created.body.id}`)
+        .set('Authorization', `Bearer ${employee.token}`)
+        .expect(200);
+    const assigned = detail.body.assignedReviewer.email === 'manager@example.com' ? manager : otherManager;
+    const unassigned = assigned === manager ? otherManager : manager;
+
+    for (const endpoint of ['/api/requests/pending', '/api/approvals']) {
+        for (const [user, visible] of [[assigned, true], [unassigned, false], [admin, true]]) {
+            const response = await request(app).get(endpoint).set('Authorization', `Bearer ${user.token}`).expect(200);
+            const items = Array.isArray(response.body) ? response.body : response.body.items;
+            assert.equal(items.some((item) => item.id === created.body.id), visible);
+        }
+    }
 });

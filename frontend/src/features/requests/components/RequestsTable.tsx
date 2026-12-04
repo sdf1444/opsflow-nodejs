@@ -17,6 +17,7 @@ import {
 import { useNavigate } from "react-router-dom";
 import { RequestStatusChip } from "./RequestStatusChip";
 import type { RequestTableItem, SortDirection } from "../requestTypes";
+import { formatRequestDate, requestCategoryLabel } from "../requestPresentation";
 
 type SortableColumn = "title" | "status" | "createdAt" | "updatedAt";
 
@@ -35,24 +36,6 @@ type RequestsTableProps = {
   showDescription?: boolean;
   renderActions?: (request: RequestTableItem) => ReactNode;
 };
-
-function formatDate(value: string): string {
-  return new Intl.DateTimeFormat("en-GB", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(new Date(value));
-}
-
-function formatCategory(category: string): string {
-  if (category === "SoftwareAccess") {
-    return "Software access";
-  }
-
-  return category;
-}
 
 export function RequestsTable({
   requests,
@@ -138,7 +121,7 @@ export function RequestsTable({
                   )}
                 </TableCell>
 
-                <TableCell>{formatCategory(request.category)}</TableCell>
+                <TableCell>{requestCategoryLabel(request.category)}</TableCell>
 
                 <TableCell>
                   <RequestStatusChip status={request.status} />
@@ -148,7 +131,7 @@ export function RequestsTable({
 
                 {showReviewerColumn && <TableCell>{request.assignedReviewerName ?? "Not assigned"}</TableCell>}
 
-                <TableCell>{formatDate(request.updatedAt)}</TableCell>
+                <TableCell>{formatRequestDate(request.updatedAt)}</TableCell>
 
                 <TableCell align="right">
                   {renderActions?.(request)}

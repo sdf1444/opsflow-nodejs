@@ -1,19 +1,10 @@
 import { Avatar, List, ListItem, ListItemAvatar, ListItemText, Paper, Stack, Typography } from "@mui/material";
 import type { RequestComment } from "../requestTypes";
+import { formatRequestDate } from "../requestPresentation";
 
 type CommentsListProps = {
   comments: RequestComment[];
 };
-
-function formatDate(value: string): string {
-  return new Intl.DateTimeFormat("en-GB", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(new Date(value));
-}
 
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/);
@@ -53,7 +44,7 @@ export function CommentsList({ comments }: CommentsListProps) {
                         {comment.author.email}
                       </Typography>
                       <Typography variant="caption" color="text.secondary">
-                        {formatDate(comment.createdAt)}
+                        {formatRequestDate(comment.createdAt)}
                       </Typography>
                     </Stack>
                   }

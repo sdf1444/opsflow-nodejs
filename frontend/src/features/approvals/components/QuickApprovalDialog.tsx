@@ -1,6 +1,7 @@
 import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, TextField } from "@mui/material";
 import { useState } from "react";
 import { toApiError } from "../../../api/apiError";
+import { getRejectionReasonError } from "../../requests/rejectionValidation";
 
 type QuickApprovalDialogProps = {
   open: boolean;
@@ -26,15 +27,7 @@ export function QuickApprovalDialog({
   const [reason, setReason] = useState("");
 
   const trimmedReason = reason.trim();
-  const validationMessage = mode !== "reject"
-    ? null
-    : !trimmedReason
-      ? "Reason is required."
-      : trimmedReason.length < 5
-        ? "Reason must be at least 5 characters."
-        : trimmedReason.length > 1000
-          ? "Reason cannot exceed 1000 characters."
-          : null;
+  const validationMessage = mode === "reject" ? getRejectionReasonError(reason) : null;
 
   function handleConfirm() {
     if (mode === "approve") {

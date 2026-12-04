@@ -5,6 +5,7 @@ import {
   type RequestCategory,
   type RequestStatus,
 } from "../requestTypes";
+import { requestCategoryLabel, requestStatusLabel } from "../requestPresentation";
 
 type RequestFiltersProps = {
   search: string;
@@ -72,7 +73,7 @@ export function RequestFilters({
 
           {statuses.map((item) => (
             <MenuItem key={item} value={item}>
-              {item === "UnderReview" ? "Under review" : item}
+              {requestStatusLabel(item)}
             </MenuItem>
           ))}
         </Select>
@@ -100,7 +101,7 @@ export function RequestFilters({
 
           {categories.map((item) => (
             <MenuItem key={item} value={item}>
-              {item === "SoftwareAccess" ? "Software access" : item}
+              {requestCategoryLabel(item)}
             </MenuItem>
           ))}
         </Select>

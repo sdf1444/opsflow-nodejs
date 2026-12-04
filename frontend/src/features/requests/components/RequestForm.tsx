@@ -11,7 +11,8 @@ import {
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { createRequestSchema, type CreateRequestForm } from "../create/createRequestSchema";
-import type { RequestCategory } from "../requestTypes";
+import { requestCategorySchema } from "../requestTypes";
+import { requestCategoryLabel } from "../requestPresentation";
 import { RequestFormActions } from "./RequestFormActions";
 
 type RequestFormProps = {
@@ -22,15 +23,6 @@ type RequestFormProps = {
   savingMode: "draft" | "submit" | null;
   submitError: string | null;
 };
-
-const categoryOptions: RequestCategory[] = [
-  "Equipment",
-  "Training",
-  "SoftwareAccess",
-  "Expense",
-  "Leave",
-  "Other",
-];
 
 export function RequestForm({
   onCancel,
@@ -82,9 +74,9 @@ export function RequestForm({
           name="category"
           render={({ field }) => (
             <Select {...field} labelId="request-category-label" label="Category">
-              {categoryOptions.map((item) => (
+              {requestCategorySchema.options.map((item) => (
                 <MenuItem key={item} value={item}>
-                  {item === "SoftwareAccess" ? "Software access" : item}
+                  {requestCategoryLabel(item)}
                 </MenuItem>
               ))}
             </Select>

@@ -7,7 +7,7 @@ import { RequestFilters } from "./components/RequestFilters";
 import { RequestListSkeleton } from "./components/RequestListSkeleton";
 import { RequestsTable } from "./components/RequestsTable";
 import { useRequests } from "./requestHooks";
-import type { RequestCategory, RequestListParams, RequestStatus } from "./requestTypes";
+import { useRequestListState } from "./useRequestListState";
 
 const requestNavigationStateSchema = z.object({
   flashMessage: z.string().optional(),
@@ -17,14 +17,10 @@ export default function RequestsPage() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const [searchInput, setSearchInput] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [status, setStatus] = useState<RequestStatus | "">("");
-  const [category, setCategory] = useState<RequestCategory | "">("");
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-  const [sortBy, setSortBy] = useState<RequestListParams["sortBy"]>("updatedAt");
-  const [sortDirection, setSortDirection] = useState<RequestListParams["sortDirection"]>("desc");
+  const {
+    searchInput, status, category, params, setSearchInput, setPage,
+    handleStatusChange, handleCategoryChange, handlePageSizeChange, handleSortChange, clearFilters,
+  } = useRequestListState();
   const [flashMessage, setFlashMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -37,60 +33,7 @@ export default function RequestsPage() {
     }
   }, [location.pathname, location.state, navigate]);
 
-  useEffect(() => {
-    const timeoutId = window.setTimeout(() => {
-      setDebouncedSearch(searchInput);
-      setPage(1);
-    }, 350);
-
-    return () => window.clearTimeout(timeoutId);
-  }, [searchInput]);
-
-  const params: RequestListParams = {
-    page,
-    pageSize,
-    search: debouncedSearch || undefined,
-    status: status || undefined,
-    category: category || undefined,
-    sortBy,
-    sortDirection,
-  };
-
   const { data, isLoading, isFetching, isError, refetch } = useRequests(params);
-
-  function handleStatusChange(value: RequestStatus | "") {
-    setStatus(value);
-    setPage(1);
-  }
-
-  function handleCategoryChange(value: RequestCategory | "") {
-    setCategory(value);
-    setPage(1);
-  }
-
-  function handlePageSizeChange(value: number) {
-    setPageSize(value);
-    setPage(1);
-  }
-
-  function handleSortChange(column: "title" | "status" | "createdAt" | "updatedAt") {
-    if (sortBy === column) {
-      setSortDirection((current) => (current === "asc" ? "desc" : "asc"));
-    } else {
-      setSortBy(column);
-      setSortDirection("asc");
-    }
-
-    setPage(1);
-  }
-
-  function clearFilters() {
-    setSearchInput("");
-    setDebouncedSearch("");
-    setStatus("");
-    setCategory("");
-    setPage(1);
-  }
 
   if (isLoading) {
     return (
@@ -155,8 +98,8 @@ export default function RequestsPage() {
           page={data.page}
           pageSize={data.pageSize}
           totalCount={data.totalCount}
-          sortBy={sortBy}
-          sortDirection={sortDirection}
+          sortBy={params.sortBy}
+          sortDirection={params.sortDirection}
           isFetching={isFetching}
           onPageChange={setPage}
           onPageSizeChange={handlePageSizeChange}

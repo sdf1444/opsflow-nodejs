@@ -1,22 +1,18 @@
 import { Alert, Box, Button, Paper, Stack, Typography } from "@mui/material";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { RequestFilters } from "../requests/components/RequestFilters";
-import type { RequestCategory, RequestStatus } from "../requests/requestTypes";
+import { useRequestListState } from "../requests/useRequestListState";
 import { ApprovalQueueStats } from "./components/ApprovalQueueStats";
 import { ApprovalQueueTable } from "./components/ApprovalQueueTable";
 import { QuickApprovalDialog } from "./components/QuickApprovalDialog";
 import { useApprovalQueue, useApproveFromQueue, useRejectFromQueue } from "./approvalHooks";
-import type { ApprovalQueueItem, ApprovalQueueParams } from "./approvalTypes";
+import type { ApprovalQueueItem } from "./approvalTypes";
 
 export default function ApprovalQueuePage() {
-  const [searchInput, setSearchInput] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [status, setStatus] = useState<RequestStatus | "">("Submitted");
-  const [category, setCategory] = useState<RequestCategory | "">("");
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-  const [sortBy, setSortBy] = useState<ApprovalQueueParams["sortBy"]>("updatedAt");
-  const [sortDirection, setSortDirection] = useState<ApprovalQueueParams["sortDirection"]>("desc");
+  const {
+    searchInput, status, category, params, setSearchInput, setPage,
+    handleStatusChange, handleCategoryChange, handlePageSizeChange, handleSortChange, clearFilters,
+  } = useRequestListState("Submitted");
 
   const [dialogState, setDialogState] = useState<{
     open: boolean;
@@ -28,25 +24,6 @@ export default function ApprovalQueuePage() {
     request: null,
   });
 
-  useEffect(() => {
-    const timeoutId = window.setTimeout(() => {
-      setDebouncedSearch(searchInput);
-      setPage(1);
-    }, 350);
-
-    return () => window.clearTimeout(timeoutId);
-  }, [searchInput]);
-
-  const params: ApprovalQueueParams = {
-    page,
-    pageSize,
-    search: debouncedSearch || undefined,
-    status: status || undefined,
-    category: category || undefined,
-    sortBy,
-    sortDirection,
-  };
-
   const queueQuery = useApprovalQueue(params);
   const approveMutation = useApproveFromQueue();
   const rejectMutation = useRejectFromQueue();
@@ -57,35 +34,6 @@ export default function ApprovalQueuePage() {
       : rejectMutation.isPending && rejectMutation.variables
         ? rejectMutation.variables.requestId
         : null;
-
-  function handleStatusChange(value: RequestStatus | "") {
-    setStatus(value);
-    setPage(1);
-  }
-
-  function handleCategoryChange(value: RequestCategory | "") {
-    setCategory(value);
-    setPage(1);
-  }
-
-  function handleSortChange(column: "title" | "status" | "createdAt" | "updatedAt") {
-    if (sortBy === column) {
-      setSortDirection((current) => (current === "asc" ? "desc" : "asc"));
-    } else {
-      setSortBy(column);
-      setSortDirection("asc");
-    }
-
-    setPage(1);
-  }
-
-  function clearFilters() {
-    setSearchInput("");
-    setDebouncedSearch("");
-    setStatus("Submitted");
-    setCategory("");
-    setPage(1);
-  }
 
   function openDialog(mode: "approve" | "reject", request: ApprovalQueueItem) {
     setDialogState({
@@ -175,15 +123,12 @@ export default function ApprovalQueuePage() {
           page={queueQuery.data.page}
           pageSize={queueQuery.data.pageSize}
           totalCount={queueQuery.data.totalCount}
-          sortBy={sortBy}
-          sortDirection={sortDirection}
+          sortBy={params.sortBy}
+          sortDirection={params.sortDirection}
           isFetching={queueQuery.isFetching}
           actingRequestId={actingRequestId}
           onPageChange={setPage}
-          onPageSizeChange={(value) => {
-            setPageSize(value);
-            setPage(1);
-          }}
+          onPageSizeChange={handlePageSizeChange}
           onSortChange={handleSortChange}
           onApprove={(request) => openDialog("approve", request)}
           onReject={(request) => openDialog("reject", request)}

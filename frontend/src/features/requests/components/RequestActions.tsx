@@ -15,6 +15,7 @@ import {
 } from "../detail/requestActionHooks";
 import type { RequestDetail } from "../requestTypes";
 import type { UserRole } from "../../auth/authTypes";
+import { getRejectionReasonError } from "../rejectionValidation";
 
 type RequestActionsProps = {
   request: RequestDetail;
@@ -47,17 +48,9 @@ export function RequestActions({ request, currentUserId, currentUserRole }: Requ
     request.status !== "Rejected" &&
     request.status !== "Cancelled";
   const canReview = isAdmin || isAssignedManager;
-  const canApprove = canReview && (request.status === "Submitted" || request.status === "UnderReview");
-  const canReject = canReview && (request.status === "Submitted" || request.status === "UnderReview");
+  const canMakeDecision = canReview && (request.status === "Submitted" || request.status === "UnderReview");
 
-  const trimmedRejectionReason = rejectionReason.trim();
-  const rejectValidationMessage = !trimmedRejectionReason
-    ? "Reason is required."
-    : trimmedRejectionReason.length < 5
-      ? "Reason must be at least 5 characters."
-      : trimmedRejectionReason.length > 1000
-        ? "Reason cannot exceed 1000 characters."
-        : null;
+  const rejectValidationMessage = getRejectionReasonError(rejectionReason);
 
   const error = submitMutation.error ?? approveMutation.error ?? rejectMutation.error ?? cancelMutation.error;
 
@@ -71,7 +64,7 @@ export function RequestActions({ request, currentUserId, currentUserRole }: Requ
 
   function handleReject() {
     const reason = rejectionReason.trim();
-    if (reason.length < 5 || reason.length > 1000) {
+    if (rejectValidationMessage) {
       return;
     }
 
@@ -114,13 +107,13 @@ export function RequestActions({ request, currentUserId, currentUserRole }: Requ
           </Button>
         )}
 
-        {canApprove && (
+        {canMakeDecision && (
           <Button startIcon={<ThumbUpIcon />} color="success" variant="contained" onClick={handleApprove} disabled={isBusy}>
             Approve
           </Button>
         )}
 
-        {canReject && (
+        {canMakeDecision && (
           <Button startIcon={<ThumbDownIcon />} color="error" variant="outlined" onClick={() => setShowRejectDialog(true)}>
             Reject
           </Button>

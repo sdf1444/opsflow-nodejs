@@ -1,12 +1,13 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import { createTestQueryClient } from "../../../test/render";
 import { server } from "../../../test/server";
 import { useRequests } from "../requestHooks";
 import { useRequestDetail } from "../detail/requestDetailHooks";
+import { useRequestListState } from "../useRequestListState";
 
 function createWrapper() {
   const queryClient = createTestQueryClient();
@@ -17,6 +18,40 @@ function createWrapper() {
 }
 
 describe("request hooks", () => {
+  it.each(["", "Submitted"] as const)("preserves list filters and resets to status %s", (defaultStatus) => {
+    vi.useFakeTimers();
+    try {
+      const { result, unmount } = renderHook(() => useRequestListState(defaultStatus));
+      act(() => vi.advanceTimersByTime(350));
+      act(() => {
+        result.current.setPage(3);
+        result.current.setSearchInput("laptop");
+      });
+      expect(result.current.params.page).toBe(3);
+      expect(result.current.params.search).toBeUndefined();
+      act(() => vi.advanceTimersByTime(350));
+      expect(result.current.params.search).toBe("laptop");
+      expect(result.current.params.page).toBe(1);
+
+      act(() => {
+        result.current.handleStatusChange("Approved");
+        result.current.handleCategoryChange("Training");
+        result.current.handleSortChange("title");
+      });
+      expect(result.current.params).toMatchObject({
+        status: "Approved", category: "Training", sortBy: "title", sortDirection: "asc",
+      });
+      act(() => result.current.clearFilters());
+      expect(result.current.params).toMatchObject({
+        page: 1, search: undefined, status: defaultStatus || undefined, category: undefined,
+        sortBy: "title", sortDirection: "asc",
+      });
+      unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("useRequests returns paged data", async () => {
     const { result } = renderHook(
       () =>

@@ -28,6 +28,16 @@ import {
     visibleWhere,
 } from '../api/shared.js';
 
+function pendingApprovalScope(user) {
+    const values = [activeStatuses];
+    let where = 'r."Status"=ANY($1::int[])';
+    if (user.role === 'Manager') {
+        values.push(user.id);
+        where += ` AND r."AssignedReviewerId"=$${values.length}`;
+    }
+    return { where, values };
+}
+
 export function registerRequestRoutes(app, { pool, requireAuth, requireRoles }) {
     app.post('/api/requests', requireAuth, requireRoles('Employee'), async (req, res) => {
         const data = validateRequest(req.body, { submit: Boolean(req.body?.submit) });
@@ -92,24 +102,14 @@ export function registerRequestRoutes(app, { pool, requireAuth, requireRoles }) 
     });
 
     app.get('/api/requests/pending', requireAuth, requireRoles('Manager', 'Admin'), async (req, res) => {
-        const values = [[...activeStatuses]];
-        let where = 'r."Status"=ANY($1::int[])';
-        if (req.user.role === 'Manager') {
-            values.push(req.user.id);
-            where += ` AND r."AssignedReviewerId"=$${values.length}`;
-        }
+        const { where, values } = pendingApprovalScope(req.user);
         const { rows } = await pool.query(`${requestSelect} WHERE ${where} ORDER BY r."UpdatedAt" DESC,r."Id"`, values);
         res.json(rows.map(mapRequest));
     });
 
     app.get('/api/approvals', requireAuth, requireRoles('Manager', 'Admin'), async (req, res) => {
         const query = parseQuery(req.query);
-        const values = [activeStatuses];
-        let base = 'r."Status"=ANY($1::int[])';
-        if (req.user.role === 'Manager') {
-            values.push(req.user.id);
-            base += ` AND r."AssignedReviewerId"=$${values.length}`;
-        }
+        const { where: base, values } = pendingApprovalScope(req.user);
         const stats = await pool.query(
             `SELECT COUNT(*)::int AS pending,COUNT(*) FILTER (WHERE COALESCE(r."SubmittedAt",r."UpdatedAt") <= NOW()-INTERVAL '2 days')::int AS overdue FROM "Requests" r WHERE ${base}`,
             values,
@@ -297,7 +297,7 @@ export function registerRequestRoutes(app, { pool, requireAuth, requireRoles }) 
                     row.Id,
                     req.user.id,
                     action === 'approve' ? 'RequestApproved' : 'RequestRejected',
-                    action === 'approve' ? 'Approved by manager.' : 'Rejected by manager.',
+                    `${action === 'approve' ? 'Approved' : 'Rejected'} by ${req.user.role.toLowerCase()}.`,
                 );
                 return row.Id;
             });

@@ -1,6 +1,7 @@
 import { Chip } from "@mui/material";
 import type { ChipProps } from "@mui/material";
 import type { RequestStatus } from "../requestTypes";
+import { requestStatusLabel } from "../requestPresentation";
 
 type RequestStatusChipProps = {
   status: RequestStatus;
@@ -15,19 +16,10 @@ const statusColours: Record<RequestStatus, ChipProps["color"]> = {
   Cancelled: "default",
 };
 
-const statusLabels: Record<RequestStatus, string> = {
-  Draft: "Draft",
-  Submitted: "Submitted",
-  UnderReview: "Under review",
-  Approved: "Approved",
-  Rejected: "Rejected",
-  Cancelled: "Cancelled",
-};
-
 export function RequestStatusChip({ status }: RequestStatusChipProps) {
   return (
     <Chip
-      label={statusLabels[status]}
+      label={requestStatusLabel(status)}
       color={statusColours[status]}
       size="small"
       variant={status === "Draft" || status === "Cancelled" ? "outlined" : "filled"}
